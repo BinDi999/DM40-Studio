@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "alientek-dm40": {
+      "command": "python",
+      "args": [
+        "/path/to/DM40-Studio/dm40_mcp.py"
+      ]
+    }
+  }
+}

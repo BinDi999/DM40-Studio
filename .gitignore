@@ -1,0 +1,30 @@
+# === Sensitive local meter backups (factory calibration, UID, flash dumps) ===
+# NEVER commit your meter's unique calibration or vendor flash files!
+backup/
+
+# === Third-party firmware & vendor binaries ===
+firmware/
+tools/
+*.bin
+*.exe
+*.lnk
+
+# === Personal captures & exported logs ===
+captures/
+*.csv
+
+# === Upstream reference docs (link to opendm40 upstream instead) ===
+docs/
+
+# === Python / OS / IDE artifacts ===
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

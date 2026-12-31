@@ -1,0 +1,11 @@
+pyvisa>=1.14
+pyvisa-py>=0.7
+pyusb>=1.2
+libusb-package>=1.0.26
+pyserial>=3.5
+numpy>=1.26
+matplotlib>=3.8
+Pillow>=10.0
+starlette>=0.38
+uvicorn>=0.30
+mcp>=2.0

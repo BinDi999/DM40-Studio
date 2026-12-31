@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DM40 Studio — 正点原子 DM40A 高刷大屏上位机 &amp; AI 协同工作站</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">DM40</div>
+      <div>
+        <div class="brand-title">DM40 Studio</div>
+        <div class="brand-sub">高刷矢量大屏上位机 · 真机同步操控 · AI 协同中枢</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="dmm">万用表控制台</button>
+      <button class="nav-tab" data-tab="scope">示波器工作站</button>
+      <button class="nav-tab" data-tab="genpower">信号源 &amp; 功率计</button>
+      <button class="nav-tab" data-tab="ai">AI 协同 &amp; SCPI</button>
+    </nav>
+
+    <div class="status-pills">
+      <select id="sel-transport" class="select-transport" title="连接方式：自动(USB优先，拔线切蓝牙) / 仅USB / 强制蓝牙无线">
+        <option value="auto">🔄 自动 (USB/蓝牙)</option>
+        <option value="usb">🔌 USB 有线</option>
+        <option value="bt">📶 蓝牙无线</option>
+      </select>
+      <button id="btn-pc-beep" class="btn btn-sm btn-beep on" title="通断蜂鸣档/二极管短路时，电脑同步发声">🔊 电脑蜂鸣: 开</button>
+      <button id="btn-auto-sync" class="btn btn-sm btn-sync on" title="切换上位机页面时自动同步真实万用表屏幕页面">🔗 联动: 开</button>
+      <span id="pill-conn" class="pill pill-warn"><span class="dot"></span>连接中...</span>
+      <span id="pill-fps" class="pill pill-muted mono">— Hz</span>
+      <span id="pill-ai" class="pill pill-ai" title="Antigravity / MCP 自动共享端口 8400">AI: <b id="ai-count">0</b></span>
+      <span id="pill-alert" class="pill pill-ok">安全正常</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ==================== TAB 1: 万用表大屏控制台 ==================== -->
+    <section id="tab-dmm" class="tab-panel active">
+      <div class="grid-dmm">
+        <!-- LEFT: Ultra-Smooth Native Big-Screen Display (3 Switchable Views) -->
+        <div class="card card-display">
+          <div class="card-head">
+            <div class="view-switcher">
+              <button class="btn-view active" data-dview="native">⚡ 丝滑原生大屏</button>
+              <button class="btn-view" data-dview="combo">🔀 万用表+示波器同屏</button>
+              <button class="btn-view" data-dview="lcd">📺 真机 LCD 遥控</button>
+            </div>
+            <div class="card-actions">
+              <span id="dmm-hw-view" class="pill pill-muted mono" title="真实万用表当前所在页面">真机页: —</span>
+              <button id="btn-export-dmm-csv" class="btn btn-sm btn-outline">导出曲线 CSV</button>
+              <button id="btn-fullscreen-lcd" class="btn btn-sm btn-outline hidden">⛶ 全屏投屏</button>
+            </div>
+          </div>
+
+          <!-- VIEW A: Ultra-smooth 60FPS Native Multimeter Instrument Display -->
+          <div id="dview-native" class="display-view active">
+            <div class="hero-meter">
+              <div class="hero-top-row">
+                <div class="hero-badges">
+                  <span id="hero-func" class="tag-func">DC 电压</span>
+                  <span id="hero-range" class="tag-range mono">AUTO · 6V</span>
+                  <span id="hero-cont-beep" class="tag-flag tag-flag-green hidden">🔊 导通 SHORT</span>
+                  <span id="hero-hold" class="tag-flag hidden">HOLD</span>
+                  <span id="hero-ahold" class="tag-flag hidden">AUTO HOLD</span>
+                  <span id="hero-rel" class="tag-flag tag-flag-cyan hidden">REL Δ</span>
+                  <span id="hero-smooth" class="tag-flag hidden">平滑</span>
+                  <span id="hero-limit" class="tag-flag hidden">限值</span>
+                </div>
+                <div class="hero-right-meta mono">
+                  <span id="hero-rate">MED 5/s</span>
+                  <span>·</span>
+                  <span id="hero-temp">— °C</span>
+                </div>
+              </div>
+
+              <div class="hero-digits-wrap">
+                <div class="hero-digits-stage">
+                  <div id="hero-num" class="hero-num mono">—</div>
+                  <div class="hero-unit-col">
+                    <div id="hero-sym" class="hero-sym mono">⎓</div>
+                    <div id="hero-unit" class="hero-unit mono">V</div>
+                  </div>
+                </div>
+                <div id="hero-subline" class="hero-subline mono muted">等待采样...</div>
+              </div>
+
+              <!-- 60FPS Smooth Analog Bargraph Canvas -->
+              <div class="bargraph-wrap">
+                <canvas id="bargraph-canvas" width="900" height="44"></canvas>
+              </div>
+
+              <!-- Hardware Real Stats Strip -->
+              <div class="hero-stats mono">
+                <div class="hs-item"><span>硬件最小值 MIN</span><b id="hw-min">—</b></div>
+                <div class="hs-item"><span>硬件平均值 AVG</span><b id="hw-avg">—</b></div>
+                <div class="hs-item"><span>硬件最大值 MAX</span><b id="hw-max">—</b></div>
+                <div class="hs-item"><span>本屏波动 P-P</span><b id="sw-pp">—</b></div>
+                <div class="hs-item hs-actions">
+                  <button id="btn-clear-hw-stats" class="btn btn-sm btn-outline">清零真机统计</button>
+                  <button id="btn-clear-trend" class="btn btn-sm btn-outline">清空曲线</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 60FPS Interactive High-DPI Trend Chart -->
+            <div class="trend-panel">
+              <div class="trend-head">
+                <span class="muted">实时高精度波形趋势（60 FPS 矢量渲染 · 鼠标悬停读数）</span>
+                <span id="trend-hover" class="mono muted">—</span>
+              </div>
+              <canvas id="trend-canvas" width="900" height="230"></canvas>
+            </div>
+          </div>
+
+          <!-- VIEW B: Combined Native DMM + Live 30FPS Oscilloscope -->
+          <div id="dview-combo" class="display-view">
+            <div class="combo-dmm-strip">
+              <span id="combo-func" class="tag-func">VOLT</span>
+              <div id="combo-val" class="combo-val mono">—</div>
+              <div class="combo-meta mono">
+                <span>Vpp: <b id="combo-vpp">—</b></span>
+                <span>Vrms: <b id="combo-vrms">—</b></span>
+                <span>Freq: <b id="combo-freq">—</b></span>
+              </div>
+            </div>
+            <div class="canvas-box">
+              <canvas id="combo-scope-canvas" width="900" height="350"></canvas>
+            </div>
+            <div class="combo-bar">
+              <span class="muted">滚轮缩放时基 · Shift+滚轮缩放 V/div · 与真实万用表双轨并行</span>
+              <div class="card-actions">
+                <button class="btn btn-sm btn-outline" data-sc-step="tdiv:-1">时基 −</button>
+                <button class="btn btn-sm btn-outline" data-sc-step="tdiv:1">时基 +</button>
+                <button class="btn btn-sm btn-outline" data-sc-step="vdiv:-1">V/div −</button>
+                <button class="btn btn-sm btn-outline" data-sc-step="vdiv:1">V/div +</button>
+                <button id="btn-combo-auto" class="btn btn-sm btn-accent">AUTO</button>
+                <button class="btn btn-sm btn-primary" onclick="switchTab('scope')">进入完整示波器 →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW C: On-Demand Real Hardware LCD Mirror (2-pass interlaced ~3.4FPS) -->
+          <div id="dview-lcd" class="display-view">
+            <div class="lcd-stage-wrap">
+              <div id="lcd-stage" class="lcd-stage" title="左键点击 = 触摸真机屏幕；按住拖拽 = 滑动屏幕">
+                <img id="lcd-img" src="" alt="DM40A 实时真机屏幕" draggable="false" />
+                <div id="lcd-ripple" class="lcd-ripple"></div>
+              </div>
+            </div>
+            <div class="hw-controls">
+              <div class="hw-group">
+                <span class="group-label">实体侧键</span>
+                <button class="btn-hw" data-key="MENU">MENU</button>
+                <button class="btn-hw" data-key="RUN">RUN</button>
+                <button class="btn-hw" data-key="RUN" data-hold="800">长按 RUN</button>
+                <button class="btn-hw btn-hw-accent" data-key="AUTO">AUTO</button>
+                <button class="btn-hw" data-key="MF">MF</button>
+              </div>
+              <div class="hw-group">
+                <span id="lcd-fps" class="mono muted">FPS: —</span>
+                <span id="lcd-coord" class="mono muted">(—, —)</span>
+                <button class="btn btn-sm btn-outline" data-swipe="L">◀ 左滑</button>
+                <button class="btn btn-sm btn-outline" data-swipe="R">右滑 ▶</button>
+                <button id="btn-lcd-snap" class="btn btn-sm btn-outline">📷 存高清图</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Mini AI & Activity Strip -->
+          <div class="mini-activity">
+            <span class="mini-act-label">AI / 真机动态</span>
+            <div id="mini-log-list" class="mini-log-list mono"></div>
+            <button class="btn-link" onclick="switchTab('ai')">完整日志 →</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: Complete Real Multimeter Control Deck -->
+        <div class="control-deck">
+          <!-- 1. Function Mode Switcher -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">万用表档位（点击实时切换真机）</div>
+              <div class="rate-group" title="真实万用表 ADC 采样速率">
+                <button class="chip-rate" data-rate="SLOW">慢 2.5/s</button>
+                <button class="chip-rate active" data-rate="MED">中 5/s</button>
+                <button class="chip-rate" data-rate="FAST">快 10/s</button>
+              </div>
+            </div>
+
+            <div class="mode-grid">
+              <button class="btn-mode" data-mode="VDC" data-func="VOLT"><b>V ⎓</b><span>直流电压</span></button>
+              <button class="btn-mode" data-mode="VAC" data-func="VOLT:AC"><b>V ~</b><span>交流电压</span></button>
+              <button class="btn-mode" data-mode="VACDC" data-func="VOLT:ACDC"><b>AC+DC</b><span>交直电压</span></button>
+              <button class="btn-mode" data-mode="VAUTO" data-func="VOLT:AUTO"><b>V AUTO</b><span>自动电压</span></button>
+              <button class="btn-mode" data-mode="IDC" data-func="CURR"><b>A ⎓</b><span>直流电流</span></button>
+              <button class="btn-mode" data-mode="IAC" data-func="CURR:AC"><b>A ~</b><span>交流电流</span></button>
+              <button class="btn-mode" data-mode="IACDC" data-func="CURR:ACDC"><b>A+DC</b><span>交直电流</span></button>
+              <button class="btn-mode" data-mode="RES" data-func="RES"><b>Ω</b><span>电阻</span></button>
+              <button class="btn-mode" data-mode="CONT" data-func="CONT"><b>•)))</b><span>通断蜂鸣</span></button>
+              <button class="btn-mode" data-mode="DIOD" data-func="DIOD"><b>▶|</b><span>二极管</span></button>
+              <button class="btn-mode" data-mode="CAP" data-func="CAP"><b>┤├</b><span>电容</span></button>
+              <button class="btn-mode" data-mode="FREQ" data-func="FREQ"><b>Hz</b><span>频率</span></button>
+              <button class="btn-mode" data-mode="TEMP" data-func="TEMP"><b>°C</b><span>温度</span></button>
+              <button class="btn-mode" data-mode="POW" data-func="POW"><b>W</b><span>功率计</span></button>
+            </div>
+
+            <!-- Dynamic Real Hardware Range Selector -->
+            <div class="sub-section">
+              <div class="sub-label">量程选择（自动匹配当前档位）</div>
+              <div id="range-buttons" class="range-bar mono"></div>
+            </div>
+          </div>
+
+          <!-- 2. Real Hardware Feature Switches & Meter Page Jump -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">真机按键 &amp; 硬件功能控制</div>
+              <button id="btn-fuse-test" class="btn btn-sm btn-outline" title="V/Ω 孔与 A 孔短接后可检测保险丝">保险丝自检</button>
+            </div>
+
+            <div class="toggle-grid">
+              <button id="tog-hold" class="btn-tog">⏸ HOLD 保持</button>
+              <button id="tog-ahold" class="btn-tog">🔒 AutoHold</button>
+              <button id="tog-rel" class="btn-tog">Δ REL 归零</button>
+              <button id="tog-smooth" class="btn-tog">〰 滤波平滑</button>
+              <button id="tog-stats" class="btn-tog">📊 硬件统计</button>
+              <button id="tog-rail" class="btn-tog" title="让万用表与示波器硬件同时通电并行">⚡ 双轨并行</button>
+            </div>
+
+            <div class="sub-section">
+              <div class="sub-label">真机屏幕快速翻页（同步控制实体表画面）</div>
+              <div class="page-grid">
+                <button class="btn-page" data-page="dmm">万用表页</button>
+                <button class="btn-page" data-page="scope">示波器页</button>
+                <button class="btn-page" data-page="gen">信号源页</button>
+                <button class="btn-page" data-page="combined">组合视图</button>
+                <button class="btn-page" data-page="settings">系统设置</button>
+                <button class="btn-page" data-page="menu">主菜单</button>
+              </div>
+            </div>
+
+            <div class="sub-section">
+              <div class="vol-row">
+                <span class="sub-label" style="margin:0;">真机蜂鸣器音量</span>
+                <input id="ctrl-volume" type="range" min="0" max="100" step="10" value="100" />
+                <span id="ctrl-volume-val" class="mono muted" style="width:38px;text-align:right;">100%</span>
+              </div>
+              <div class="vol-row" style="margin-top:8px;">
+                <span class="sub-label" style="margin:0;">电脑通断发声门限</span>
+                <input id="pc-beep-ohm" class="mono" type="number" min="5" max="500" step="5" value="67" style="width:74px;padding:4px 8px;font-size:12px;" />
+                <span class="mono muted">Ω 以下响</span>
+                <button id="btn-beep-test" class="btn btn-sm btn-outline" style="margin-left:auto;">🔔 试音</button>
+              </div>
+            </div>
+
+            <div class="sub-section limit-row">
+              <input id="lim-low" class="mono" type="number" step="any" placeholder="下限值" />
+              <input id="lim-high" class="mono" type="number" step="any" placeholder="上限值" />
+              <button id="btn-lim-set" class="btn btn-sm btn-outline">设报警限值</button>
+              <button id="btn-lim-clr" class="btn btn-sm btn-outline">清除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 30~40FPS 示波器工作站 ==================== -->
+    <section id="tab-scope" class="tab-panel">
+      <div class="grid-scope">
+        <div class="scope-main">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="badge-live">LIVE</span>
+                高刷大屏示波器 &amp; 实时 FFT
+                <span id="scope-fps" class="mono tag-range">— FPS</span>
+              </div>
+              <div class="card-actions">
+                <button id="btn-scope-stream" class="btn btn-sm btn-primary">采集: 运行中</button>
+                <button id="btn-scope-run" class="btn btn-sm btn-success">▶ RUN</button>
+                <button id="btn-scope-stop" class="btn btn-sm btn-danger">⏸ STOP</button>
+                <button id="btn-scope-single" class="btn btn-sm btn-outline">⚡ SINGLE</button>
+                <button id="btn-scope-auto" class="btn btn-sm btn-accent">AUTO 自动</button>
+                <button id="btn-scope-hd" class="btn btn-sm btn-outline">🎯 抓高清 10-bit (PNG+CSV)</button>
+              </div>
+            </div>
+
+            <div class="scope-metrics mono">
+              <div class="m-chip"><span>峰峰值 Vpp</span><b id="sm-vpp">—</b></div>
+              <div class="m-chip"><span>有效值 Vrms</span><b id="sm-vrms">—</b></div>
+              <div class="m-chip"><span>平均值 Vavg</span><b id="sm-vavg">—</b></div>
+              <div class="m-chip"><span>频率 Freq</span><b id="sm-freq">—</b></div>
+              <div class="m-chip"><span>FFT 主频</span><b id="sm-fft">—</b></div>
+              <div class="m-chip"><span>采样率</span><b id="sm-srate">—</b></div>
+              <div class="m-chip"><span>触发状态</span><b id="sm-trig">—</b></div>
+            </div>
+
+            <div class="canvas-box">
+              <canvas id="scope-canvas" width="1020" height="370" title="滚轮缩放时基 | Shift+滚轮缩放 V/div | 点击最左侧设触发电平 | 悬停读游标"></canvas>
+            </div>
+            <div class="canvas-hint mono muted">
+              <span>提示：鼠标滚轮直接调时基 · Shift+滚轮调 V/div · 鼠标悬停看十字游标坐标 · 点击左边缘直接设触发电平</span>
+              <span id="scope-cursor-readout">游标: —</span>
+            </div>
+            <div class="canvas-box fft-box">
+              <canvas id="fft-canvas" width="1020" height="165"></canvas>
+            </div>
+
+            <div id="hd-result-bar" class="hd-result-bar hidden">
+              <span id="hd-result-text" class="mono"></span>
+              <div class="card-actions">
+                <a id="hd-png-link" class="btn btn-sm btn-outline" target="_blank">打开高清 PNG</a>
+                <a id="hd-csv-link" class="btn btn-sm btn-outline" target="_blank">下载 CSV</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Instant Tactile Scope Control Panel (Zero Apply Button!) -->
+        <div class="scope-sidebar">
+          <div class="card">
+            <div class="card-head"><div class="card-title">实时旋钮控制台（即点即生效）</div></div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>水平时基 (Time/div)</span><b id="knob-tdiv-val" class="mono">—</b></div>
+              <div class="stepper">
+                <button class="btn-step" data-sc-step="tdiv:-1">◀ 放大 (更细)</button>
+                <button class="btn-step" data-sc-step="tdiv:1">缩小 (更宽) ▶</button>
+              </div>
+            </div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>垂直档位 (Volts/div)</span><b id="knob-vdiv-val" class="mono">—</b></div>
+              <div class="stepper">
+                <button class="btn-step" data-sc-step="vdiv:-1">− 更灵敏</button>
+                <button class="btn-step" data-sc-step="vdiv:1">+ 更宽量程</button>
+              </div>
+            </div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>输入耦合</span></div>
+              <div class="seg-row">
+                <button class="btn-seg active" data-sc-set="coupling:DC">DC 直流</button>
+                <button class="btn-seg" data-sc-set="coupling:AC">AC 交流(测纹波)</button>
+              </div>
+            </div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>触发电平</span><b id="knob-tlev-val" class="mono">0.00 V</b></div>
+              <div class="tlev-row">
+                <input id="sc-tlev-num" class="mono" type="number" step="0.1" value="0.5" />
+                <button id="btn-tlev-zero" class="btn btn-sm btn-outline">归零 0V</button>
+                <button id="btn-tlev-mid" class="btn btn-sm btn-outline">居中 50%</button>
+              </div>
+            </div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>触发边沿 / 扫描 / 触发源</span></div>
+              <div class="seg-row">
+                <button class="btn-seg active" data-sc-set="trigger_slope:POS">↑ 上升沿</button>
+                <button class="btn-seg" data-sc-set="trigger_slope:NEG">↓ 下降沿</button>
+              </div>
+              <div class="seg-row" style="margin-top:6px;">
+                <button class="btn-seg active" data-sc-set="trigger_sweep:AUTO">AUTO</button>
+                <button class="btn-seg" data-sc-set="trigger_sweep:NORM">NORM</button>
+                <button class="btn-seg" data-sc-set="trigger_sweep:SING">SING</button>
+              </div>
+              <div class="seg-row" style="margin-top:6px;">
+                <button class="btn-seg active" data-sc-set="trigger_source:CHAN1">CH1 探头</button>
+                <button class="btn-seg" data-sc-set="trigger_source:GEN">GEN 信号源</button>
+              </div>
+            </div>
+
+            <div class="knob-block">
+              <div class="knob-label"><span>垂直偏置 Offset (V)</span></div>
+              <div class="tlev-row">
+                <input id="sc-offs-num" class="mono" type="number" step="0.2" value="0" />
+                <button id="btn-offs-zero" class="btn btn-sm btn-outline">偏置归零</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div class="card-title">UART / Modbus / DALI 解码</div></div>
+            <div class="form-grid form-2col">
+              <label>协议
+                <select id="dec-proto">
+                  <option value="UART">UART / Modbus</option>
+                  <option value="DALI">DALI</option>
+                  <option value="OFF">关闭</option>
+                </select>
+              </label>
+              <label>波特率
+                <input id="dec-baud" type="text" value="AUTO" />
+              </label>
+            </div>
+            <button id="btn-decode-run" class="btn btn-outline btn-block">解码当前波形</button>
+            <pre id="dec-output" class="console-mini mono">尚未执行解码</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 信号源 & 功率计 ==================== -->
+    <section id="tab-genpower" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">内置信号发生器控制</div>
+            <span id="gen-state-badge" class="pill pill-muted">输出关闭</span>
+          </div>
+
+          <div class="wave-selector">
+            <button class="btn-wave active" data-wave="SIN">∿ 正弦波 SIN</button>
+            <button class="btn-wave" data-wave="SQU">⊓ 方波 SQU</button>
+            <button class="btn-wave" data-wave="TRI">⋀ 三角波 TRI</button>
+            <button class="btn-wave" data-wave="RAMP">⟋ 锯齿波 RAMP</button>
+          </div>
+
+          <div class="form-grid">
+            <label>频率 (Hz) <span class="muted">正弦/三角 ≤50kHz，方波 ≤10MHz</span>
+              <input id="gen-freq" type="number" min="1" max="10000000" value="1000" />
+            </label>
+            <div class="preset-row">
+              <button class="chip-preset" data-gfreq="100">100 Hz</button>
+              <button class="chip-preset" data-gfreq="1000">1 kHz</button>
+              <button class="chip-preset" data-gfreq="10000">10 kHz</button>
+              <button class="chip-preset" data-gfreq="50000">50 kHz</button>
+              <button class="chip-preset" data-gfreq="100000">100 kHz</button>
+              <button class="chip-preset" data-gfreq="1000000">1 MHz</button>
+            </div>
+            <label>峰峰值幅值 Vpp (0 ~ 3 V)
+              <input id="gen-vpp" type="number" min="0" max="3" step="0.1" value="3.0" />
+            </label>
+            <label>中心偏置 Offset (V 或 AUTO)
+              <input id="gen-offs" type="text" value="AUTO" />
+            </label>
+            <label>方波占空比 Duty (0 ~ 100%)
+              <input id="gen-duty" type="number" min="0" max="100" step="1" value="50" />
+            </label>
+          </div>
+
+          <div class="gen-actions">
+            <button id="btn-gen-apply" class="btn btn-outline">更新参数</button>
+            <button id="btn-gen-on" class="btn btn-success">⚡ 开启输出 (ON)</button>
+            <button id="btn-gen-off" class="btn btn-danger">关闭输出 (OFF)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">功率计全参数监测（需接 V/COM 与 A 孔）</div>
+            <div class="card-actions">
+              <select id="pow-coup" class="select-sm">
+                <option value="DC">DC</option>
+                <option value="AC">AC</option>
+                <option value="ACDC">AC+DC</option>
+              </select>
+              <button id="btn-pow-read" class="btn btn-sm btn-primary">刷新功率计</button>
+            </div>
+          </div>
+
+          <div class="power-grid mono">
+            <div class="p-tile"><span>有功功率 P</span><b id="pw-P">—</b></div>
+            <div class="p-tile"><span>视在功率 S</span><b id="pw-S">—</b></div>
+            <div class="p-tile"><span>无功功率 Q</span><b id="pw-Q">—</b></div>
+            <div class="p-tile"><span>功率因数 PF</span><b id="pw-PF">—</b></div>
+            <div class="p-tile"><span>电压 Vrms</span><b id="pw-Vrms">—</b></div>
+            <div class="p-tile"><span>电流 Irms</span><b id="pw-Irms">—</b></div>
+            <div class="p-tile"><span>直流电压 Vdc</span><b id="pw-Vdc">—</b></div>
+            <div class="p-tile"><span>直流电流 Idc</span><b id="pw-Idc">—</b></div>
+            <div class="p-tile"><span>频率 Freq</span><b id="pw-Freq">—</b></div>
+            <div class="p-tile"><span>累积电能 Wh</span><b id="pw-Wh">—</b></div>
+            <div class="p-tile"><span>运行时长</span><b id="pw-Time">—</b></div>
+            <div class="p-tile"><span>分流器压降</span><b id="pw-Burden">—</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: AI 协同 & SCPI ==================== -->
+    <section id="tab-ai" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">实时 AI 协同 &amp; 操作审计日志</div>
+            <div class="card-actions">
+              <button id="btn-log-copy" class="btn btn-sm btn-outline">复制日志</button>
+              <button id="btn-log-clear" class="btn btn-sm btn-outline">清空</button>
+            </div>
+          </div>
+          <div id="full-log-box" class="console-box mono"></div>
+
+          <div class="mcp-box">
+            <div class="mcp-box-head">
+              <b>Antigravity / AI MCP 并发共享配置</b>
+              <button id="btn-copy-mcp" class="btn btn-sm btn-primary">复制 JSON</button>
+            </div>
+            <p class="muted">
+              本上位机运行时，后台 <code>dm40_mcp.py</code> 自动通过 <code>http://127.0.0.1:8400</code> 共享唯一 USBTMC 句柄，<b>零冲突</b>，AI 每次测量实时写入上方日志。
+            </p>
+            <pre id="mcp-json-pre" class="mono">{
+  "alientek-dm40": {
+    "command": "python",
+    "args": [
+      "/path/to/DM40-Studio/dm40_mcp.py"
+    ]
+  }
+}</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">SCPI 原生指令终端</div></div>
+          <div class="scpi-chips">
+            <button class="chip-scpi" data-cmd="*IDN?">*IDN?</button>
+            <button class="chip-scpi" data-cmd="SYST:MOD?">SYST:MOD?</button>
+            <button class="chip-scpi" data-cmd="CONF?">CONF?</button>
+            <button class="chip-scpi" data-cmd="FETCh?">FETCh?</button>
+            <button class="chip-scpi" data-cmd="DBG:READout?">DBG:READout?</button>
+            <button class="chip-scpi" data-cmd="DBG:VIEW?">DBG:VIEW?</button>
+            <button class="chip-scpi" data-cmd="SYST:TEMP?">SYST:TEMP?</button>
+            <button class="chip-scpi" data-cmd="SYST:ALERt?">SYST:ALERt?</button>
+            <button class="chip-scpi" data-cmd="SYST:ERR?">SYST:ERR?</button>
+          </div>
+          <div class="scpi-input-row">
+            <input id="scpi-input" class="mono" type="text" placeholder="输入 SCPI 指令，如 *IDN? 或 CONF:VOLT:DC" />
+            <button id="btn-scpi-send" class="btn btn-primary">发送</button>
+          </div>
+          <div id="scpi-output" class="console-box mono"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen LCD Mirror Modal -->
+  <div id="fs-modal" class="fs-modal hidden">
+    <div class="fs-stage" id="fs-stage">
+      <img id="fs-img" src="" alt="DM40A 全屏镜像" draggable="false" />
+      <div id="fs-ripple" class="lcd-ripple"></div>
+    </div>
+    <div class="fs-toolbar">
+      <span class="mono muted">DM40A 全屏真机触控投屏（隔行加速）</span>
+      <div class="fs-btns">
+        <button class="btn-hw" data-key="MENU">MENU</button>
+        <button class="btn-hw" data-key="RUN">RUN</button>
+        <button class="btn-hw btn-hw-accent" data-key="AUTO">AUTO</button>
+        <button class="btn-hw" data-key="MF">MF</button>
+        <button class="btn btn-sm btn-outline" data-swipe="L">◀ 左滑</button>
+        <button class="btn btn-sm btn-outline" data-swipe="R">右滑 ▶</button>
+        <button id="btn-fs-snap" class="btn btn-sm btn-outline">📷 截屏</button>
+        <button id="btn-fs-close" class="btn btn-sm btn-danger">✕ 退出全屏 (ESC)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
